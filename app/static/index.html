@@ -1,53 +1,77 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LinkPulse — URL Shortener</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0;
-           display: flex; min-height: 100vh; align-items: center; justify-content: center; }
-    main { width: min(560px, 92vw); background: #1e293b; padding: 2rem; border-radius: 16px; }
-    h1 { margin: 0 0 .25rem; } p { color: #94a3b8; margin-top: 0; }
-    label { display: block; margin: 1rem 0 .35rem; font-size: .9rem; color: #cbd5e1; }
-    input { width: 100%; box-sizing: border-box; padding: .7rem; border-radius: 8px;
-            border: 1px solid #334155; background: #0f172a; color: #e2e8f0; }
-    button { margin-top: 1.25rem; width: 100%; padding: .8rem; border: 0; border-radius: 8px;
-             background: #22c55e; color: #052e16; font-weight: 700; cursor: pointer; }
-    #result { margin-top: 1.25rem; word-break: break-all; }
-    #result a { color: #4ade80; } .error { color: #f87171; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>LinkPulse</h1>
-    <p>Shorten a long URL and track its clicks.</p>
-    <label for="url">Long URL</label>
-    <input id="url" type="url" placeholder="https://example.com/a/very/long/link" />
-    <label for="alias">Custom alias (optional)</label>
-    <input id="alias" type="text" placeholder="my-link" />
-    <button id="go">Shorten</button>
-    <div id="result"></div>
-  </main>
-  <script>
-    document.getElementById('go').addEventListener('click', async () => {
-      const result = document.getElementById('result');
-      const body = { url: document.getElementById('url').value };
-      const alias = document.getElementById('alias').value.trim();
-      if (alias) body.custom_alias = alias;
-      const res = await fetch('/shorten', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        result.innerHTML = '<span class="error">' + (data.detail || 'Something went wrong') + '</span>';
-        return;
-      }
-      result.innerHTML = 'Your short link: <a href="' + data.short_url + '">' + data.short_url + '</a>' +
-        '<br>Stats: <a href="/api/links/' + data.code + '/stats">/api/links/' + data.code + '/stats</a>';
-    });
-  </script>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinkPulse — Short links. Powerful insights.</title>
+<meta name="description" content="Create, share and track every click in real time. QR codes, smart routing and live analytics.">
+<style>
+:root{--lime:#a3e635;--yellow:#facc15;--blue:#38bdf8;--deep:#2563eb;--muted:#cbd5e1;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;color:#f8fafc;background:radial-gradient(700px 380px at 8% 0%,rgba(163,230,53,.28),transparent 60%),radial-gradient(700px 400px at 95% 5%,rgba(37,99,235,.35),transparent 60%),radial-gradient(600px 360px at 50% 115%,rgba(250,204,21,.20),transparent 60%),#050505;min-height:100vh}
+.wrap{max-width:1180px;margin:auto;padding:28px 22px 60px}nav{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:28px;font-weight:900}.grad{background:linear-gradient(90deg,var(--lime),var(--yellow),var(--blue),var(--deep));-webkit-background-clip:text;background-clip:text;color:transparent}
+.live{font-size:12px;font-weight:800;letter-spacing:.12em}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lime);box-shadow:0 0 16px var(--lime);margin-right:7px}
+h1{font-size:clamp(42px,7vw,72px);line-height:1.02;margin:52px 0 12px;letter-spacing:-.03em}.sub{color:var(--muted);font-size:18px;max-width:640px}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;margin-top:34px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:24px;padding:24px;backdrop-filter:blur(12px);box-shadow:0 24px 50px rgba(0,0,0,.4)}
+label{font-size:12px;color:var(--muted);display:block;margin:14px 0 6px}
+input,select{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:rgba(2,6,23,.6);color:#fff;font-size:15px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+button{width:100%;margin-top:20px;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:16px;color:#07130b;background:linear-gradient(90deg,var(--lime),var(--yellow),var(--blue));cursor:pointer}
+.result{display:none;gap:20px;align-items:center}.result img{width:132px;height:132px;background:#fff;border-radius:16px;padding:6px}
+.short{font-size:clamp(20px,3vw,30px);font-weight:900;word-break:break-all}.small{color:var(--muted);font-size:13px;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}@media(max-width:700px){.stats{grid-template-columns:1fr}}
+.num{font-size:34px;font-weight:900}.lab{color:var(--muted);font-size:13px}
+.chart{display:flex;align-items:end;gap:10px;height:130px;margin-top:16px}.bw{flex:1;text-align:center;font-size:11px;color:var(--muted)}
+.bar{border-radius:9px 9px 3px 3px;margin-bottom:6px;min-height:5px;background:linear-gradient(180deg,var(--blue),var(--yellow),var(--lime))}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}.chip{font-size:12px;font-weight:800;padding:8px 12px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
+#error{color:#fda4af;min-height:20px;margin-top:12px;font-size:14px}a{color:var(--blue)}
+</style></head><body><div class="wrap">
+<nav><div class="logo">Link<span class="grad">Pulse</span></div><div class="live"><span class="dot"></span>LIVE ANALYTICS</div></nav>
+<h1>Short links.<br><span class="grad">Powerful insights.</span></h1>
+<p class="sub">Create, share and track every click in real time — QR codes, smart routing, A/B links and live analytics in one beautiful product.</p>
+<div class="grid">
+<section class="card"><h2>Create your link</h2>
+<label for="url">Long URL</label><input id="url" type="url" placeholder="https://youtube.com/watch?v=very-long-video-link">
+<div class="row"><div><label for="alias">Custom alias (optional)</label><input id="alias" placeholder="my-video"></div>
+<div><label for="expiry">Expires</label><select id="expiry"><option value="">Never</option><option value="7">7 days</option><option value="30" selected>30 days</option><option value="365">1 year</option></select></div></div>
+<button id="go">Create powerful link</button><div id="error"></div></section>
+<section class="card result" id="result"><img id="qr" alt="QR code for your short link">
+<div><div class="small">YOUR SHORT LINK + QR</div><div class="short grad" id="short"></div>
+<div class="small"><a href="#" id="copy">Copy link</a> · <a id="qrdown" download>Download QR</a> · <span id="copied"></span></div></div></section>
+</div>
+<div class="stats">
+<div class="card"><div class="num grad" id="tclicks">0</div><div class="lab">Total clicks</div></div>
+<div class="card"><div class="num grad" id="tlinks">0</div><div class="lab">Links created</div></div>
+<div class="card"><div class="num grad">302</div><div class="lab">Instant redirect</div></div></div>
+<section class="card" style="margin-top:20px"><h2>Click pulse — last 7 days</h2><div class="chart" id="chart"></div></section>
+<section class="card" style="margin-top:20px"><h2>Recent links</h2><div id="recent" class="small">No links yet. Create your first one above.</div></section>
+<section class="card" style="margin-top:20px"><h2>Power features</h2>
+<div class="chips"><span class="chip">QR Studio</span><span class="chip">Smart Routing</span><span class="chip">A/B Links</span><span class="chip">Link-in-Bio</span><span class="chip">Developer API</span><span class="chip">Live Clicks</span><span class="chip">UTM Builder</span><span class="chip">CSV Export</span><span class="chip">Password Links</span><span class="chip">Bulk Shorten</span></div>
+<p class="small">Built by Avinash Reddy · FastAPI · Docker · GitHub Actions CI</p></section>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+async function refresh(){
+ const d=await(await fetch('/api/dashboard')).json();
+ $('tclicks').textContent=d.total_clicks.toLocaleString();$('tlinks').textContent=d.total_links.toLocaleString();
+ const max=Math.max(1,...d.last_7_days.map(x=>x.clicks));
+ $('chart').innerHTML=d.last_7_days.map(x=>{const day=new Date(x.day+'T00:00:00').toLocaleDateString(undefined,{weekday:'short'});
+ return `<div class="bw"><div class="bar" style="height:${Math.max(5,x.clicks/max*105)}px"></div>${day}<br>${x.clicks}</div>`;}).join('');
+ const r=await(await fetch('/api/links')).json();
+ if(r.links.length){$('recent').innerHTML='<table><tr><th>Short link</th><th>Destination</th><th>Clicks</th></tr>'+
+ r.links.map(l=>`<tr><td><a href="/${l.code}">/${l.code}</a></td><td>${l.long_url.slice(0,52)}</td><td>${l.total_clicks}</td></tr>`).join('')+'</table>';}
+}
+$('go').addEventListener('click',async()=>{
+ $('error').textContent='';const body={url:$('url').value.trim()};
+ if($('alias').value.trim())body.custom_alias=$('alias').value.trim();
+ if($('expiry').value)body.expires_in_days=Number($('expiry').value);
+ const res=await fetch('/shorten',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const data=await res.json();
+ if(!res.ok){$('error').textContent=(typeof data.detail==='string'?data.detail:'Check the URL and try again.');return;}
+ $('short').textContent=data.short_url.replace(/^https?:\/\//,'');
+ $('qr').src='/api/links/'+data.code+'/qr';$('qrdown').href='/api/links/'+data.code+'/qr';
+ $('result').style.display='flex';
+ $('copy').onclick=e=>{e.preventDefault();navigator.clipboard.writeText(data.short_url);$('copied').textContent='Copied!';};
+ refresh();
+});
+refresh();
+</script></body></html>
