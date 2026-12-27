@@ -93,3 +93,40 @@ def click_stats(code: str, recent_limit: int = 10) -> dict:
             (code, recent_limit),
         ).fetchall()
     return {"total_clicks": total, "recent_clicks": [dict(r) for r in recent]}
+
+
+def list_links(limit: int = 20) -> list[dict]:
+    """Recent links with click counts, newest first."""
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT l.code, l.long_url, l.created_at, l.expires_at,
+                   COUNT(c.id) AS total_clicks
+            FROM links l LEFT JOIN clicks c ON c.code = l.code
+            GROUP BY l.code ORDER BY l.created_at DESC LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def dashboard_stats() -> dict:
+    """Totals plus clicks per day for the last 7 days (UTC)."""
+    with connect() as conn:
+        total_links = conn.execute("SELECT COUNT(*) AS n FROM links").fetchone()["n"]
+        total_clicks = conn.execute("SELECT COUNT(*) AS n FROM clicks").fetchone()["n"]
+        rows = conn.execute(
+            """
+            SELECT substr(clicked_at, 1, 10) AS day, COUNT(*) AS n
+            FROM clicks WHERE clicked_at >= date('now', '-6 days')
+            GROUP BY day ORDER BY day
+            """
+        ).fetchall()
+    by_day = {r["day"]: r["n"] for r in rows}
+    today = _now().date()
+    last_7 = [
+        {"day": (today - timedelta(days=i)).isoformat(),
+         "clicks": by_day.get((today - timedelta(days=i)).isoformat(), 0)}
+        for i in range(6, -1, -1)
+    ]
+    return {"total_links": total_links, "total_clicks": total_clicks, "last_7_days": last_7}

@@ -1,11 +1,15 @@
 """LinkPulse API: shorten URLs, redirect, and track clicks."""
 
+import io
 import sqlite3
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
+import segno
 from pydantic import BaseModel, Field, HttpUrl
 
 from app import db
@@ -20,7 +24,21 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="LinkPulse", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="LinkPulse", version="2.0.0", lifespan=lifespan)
+
+# Simple per-IP rate limit for link creation (30/minute).
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+def _rate_limited(ip: str, limit: int = 30, window: int = 60) -> bool:
+    now = time.monotonic()
+    q = _hits[ip]
+    while q and q[0] <= now - window:
+        q.popleft()
+    if len(q) >= limit:
+        return True
+    q.append(now)
+    return False
 
 
 class ShortenRequest(BaseModel):
@@ -41,6 +59,8 @@ def health() -> dict:
 
 @app.post("/shorten", status_code=201)
 def shorten(payload: ShortenRequest, request: Request) -> dict:
+    if _rate_limited(request.client.host if request.client else "unknown"):
+        raise HTTPException(429, "Too many links created. Wait a minute and try again.")
     db.init_db()
     long_url = str(payload.url)
 
@@ -88,6 +108,30 @@ def link_stats(code: str) -> dict:
     if link is None:
         raise HTTPException(404, "Short link not found.")
     return {"code": code, "long_url": link["long_url"], **db.click_stats(code)}
+
+
+@app.get("/api/links")
+def recent_links(limit: int = 20) -> dict:
+    db.init_db()
+    return {"links": db.list_links(max(1, min(limit, 100)))}
+
+
+@app.get("/api/dashboard")
+def dashboard() -> dict:
+    db.init_db()
+    return db.dashboard_stats()
+
+
+@app.get("/api/links/{code}/qr")
+def link_qr(code: str, request: Request) -> Response:
+    db.init_db()
+    if db.get_link(code) is None:
+        raise HTTPException(404, "Short link not found.")
+    short_url = str(request.base_url) + code
+    buf = io.BytesIO()
+    segno.make(short_url, error="m").save(buf, kind="svg", scale=8, border=2, dark="#050505", light="#ffffff")
+    return Response(buf.getvalue(), media_type="image/svg+xml",
+                    headers={"Content-Disposition": f'inline; filename="linkpulse-{code}.svg"'})
 
 
 @app.get("/{code}", include_in_schema=False)
