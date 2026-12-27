@@ -1,0 +1,31 @@
+# LinkPulse — learn it before you claim it
+
+Built with Muse on 27 Dec 2026. Read this and run the exercises so every
+line can be explained in an interview.
+
+## File map
+- `app/codes.py` — Base62 short-code generation (`secrets`, not `random`) and alias validation.
+- `app/db.py` — SQLite tables `links` and `clicks`, plus all database queries.
+- `app/main.py` — FastAPI routes: `/shorten`, `/{code}` redirect, stats, health.
+- `app/static/index.html` — the small web UI that calls `POST /shorten`.
+- `tests/` — code-generator tests and full API tests (shorten → redirect → stats).
+
+## Interview answers to practise
+1. **How is the short code generated?** Random 6 characters from a 62-character
+   alphabet = 62^6 ≈ 56 billion codes. If a generated code already exists, the
+   insert fails on the primary key and we retry up to 5 times.
+2. **Why 302 and not 301?** 301 is permanent and browsers cache it, so later
+   clicks would skip our server and not be counted. 302 keeps every click visible.
+3. **What happens with a duplicate alias?** The `code` primary key rejects the
+   insert; we catch that and return `409 Conflict`.
+4. **How are clicks counted?** Every redirect inserts one row into `clicks`;
+   stats run `SELECT COUNT(*)` for that code.
+5. **How would this scale?** PostgreSQL instead of SQLite, Redis cache for hot
+   codes, rate limiting on creation, and click writes moved to a queue.
+
+## Exercises (one per day = one real commit)
+1. Change the default code length to 7 and update the test.
+2. Reject aliases containing banned words; add a test.
+3. Add `GET /api/links` listing the 20 most recent links.
+4. Add a QR-code endpoint for a short link.
+5. Add simple rate limiting: max 20 links per hour per client.
