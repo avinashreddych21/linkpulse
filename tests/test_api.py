@@ -64,3 +64,23 @@ def test_expired_link_returns_410(client, tmp_path):
             "UPDATE links SET expires_at = '2000-01-01T00:00:00+00:00' WHERE code = 'old-link'"
         )
     assert client.get("/old-link", follow_redirects=False).status_code == 410
+
+
+def test_recent_links_dashboard_and_qr(client):
+    client.post("/shorten", json={"url": "https://example.com/a", "custom_alias": "first-link"})
+    client.get("/first-link", follow_redirects=False)
+    recent = client.get("/api/links").json()["links"]
+    assert recent[0]["code"] == "first-link"
+    assert recent[0]["total_clicks"] == 1
+    dash = client.get("/api/dashboard").json()
+    assert dash["total_links"] == 1 and dash["total_clicks"] == 1
+    assert len(dash["last_7_days"]) == 7
+    qr = client.get("/api/links/first-link/qr")
+    assert qr.status_code == 200
+    assert "image/svg+xml" in qr.headers["content-type"]
+    assert client.get("/api/links/nope/qr").status_code == 404
+
+
+def test_banned_alias_rejected(client):
+    res = client.post("/shorten", json={"url": "https://example.com", "custom_alias": "paypal"})
+    assert res.status_code == 422
