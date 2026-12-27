@@ -1,24 +1,26 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LinkPulse — Short links. Powerful insights.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="description" content="Create, share and track every click in real time. QR codes, smart routing and live analytics.">
 <style>
 :root{--lime:#a3e635;--yellow:#facc15;--blue:#38bdf8;--deep:#2563eb;--muted:#cbd5e1;--line:rgba(255,255,255,.14)}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;color:#f8fafc;background:radial-gradient(700px 380px at 8% 0%,rgba(163,230,53,.28),transparent 60%),radial-gradient(700px 400px at 95% 5%,rgba(37,99,235,.35),transparent 60%),radial-gradient(600px 360px at 50% 115%,rgba(250,204,21,.20),transparent 60%),#050505;min-height:100vh}
 .wrap{max-width:1180px;margin:auto;padding:28px 22px 60px}nav{display:flex;justify-content:space-between;align-items:center}
-.logo{font-size:28px;font-weight:900}.grad{background:linear-gradient(90deg,var(--lime),var(--yellow),var(--blue),var(--deep));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo{font-family:Sora,Inter,sans-serif;font-size:30px;font-weight:800;letter-spacing:-.02em}.grad{background:linear-gradient(90deg,var(--lime),var(--yellow),var(--blue),var(--deep));-webkit-background-clip:text;background-clip:text;color:transparent}
 .live{font-size:12px;font-weight:800;letter-spacing:.12em}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lime);box-shadow:0 0 16px var(--lime);margin-right:7px}
-h1{font-size:clamp(42px,7vw,72px);line-height:1.02;margin:52px 0 12px;letter-spacing:-.03em}.sub{color:var(--muted);font-size:18px;max-width:640px}
+h1{font-family:Sora,Inter,sans-serif;font-size:clamp(44px,7vw,76px);line-height:1.0;margin:52px 0 12px;letter-spacing:-.035em;font-weight:800}h1 em{font-family:'Instrument Serif',serif;font-style:italic;font-weight:400;letter-spacing:-.01em}.sub{color:var(--muted);font-size:18px;max-width:640px}
 .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;margin-top:34px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
 .card{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:24px;padding:24px;backdrop-filter:blur(12px);box-shadow:0 24px 50px rgba(0,0,0,.4)}
 label{font-size:12px;color:var(--muted);display:block;margin:14px 0 6px}
 input,select{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:rgba(2,6,23,.6);color:#fff;font-size:15px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:560px){.row{grid-template-columns:1fr}}
-button{width:100%;margin-top:20px;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:16px;color:#07130b;background:linear-gradient(90deg,var(--lime),var(--yellow),var(--blue));cursor:pointer}
+button{font-family:Sora,Inter,sans-serif;letter-spacing:.01em;width:100%;margin-top:20px;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:16px;color:#07130b;background:linear-gradient(90deg,var(--lime),var(--yellow),var(--blue));cursor:pointer}
 .result{display:none;gap:20px;align-items:center}.result img{width:132px;height:132px;background:#fff;border-radius:16px;padding:6px}
-.short{font-size:clamp(20px,3vw,30px);font-weight:900;word-break:break-all}.small{color:var(--muted);font-size:13px;margin-top:8px}
+.short{font-family:Sora,Inter,sans-serif;font-size:clamp(20px,3vw,30px);font-weight:700;word-break:break-all}.small{color:var(--muted);font-size:13px;margin-top:8px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}@media(max-width:700px){.stats{grid-template-columns:1fr}}
-.num{font-size:34px;font-weight:900}.lab{color:var(--muted);font-size:13px}
+.num{font-family:Sora,Inter,sans-serif;font-size:36px;font-weight:800;letter-spacing:-.02em}.lab{color:var(--muted);font-size:13px}
 .chart{display:flex;align-items:end;gap:10px;height:130px;margin-top:16px}.bw{flex:1;text-align:center;font-size:11px;color:var(--muted)}
 .bar{border-radius:9px 9px 3px 3px;margin-bottom:6px;min-height:5px;background:linear-gradient(180deg,var(--blue),var(--yellow),var(--lime))}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted)}
@@ -26,7 +28,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 6px;
 #error{color:#fda4af;min-height:20px;margin-top:12px;font-size:14px}a{color:var(--blue)}
 </style></head><body><div class="wrap">
 <nav><div class="logo">Link<span class="grad">Pulse</span></div><div class="live"><span class="dot"></span>LIVE ANALYTICS</div></nav>
-<h1>Short links.<br><span class="grad">Powerful insights.</span></h1>
+<h1>Short links.<br><em class="grad">Powerful insights.</em></h1>
 <p class="sub">Create, share and track every click in real time — QR codes, smart routing, A/B links and live analytics in one beautiful product.</p>
 <div class="grid">
 <section class="card"><h2>Create your link</h2>
