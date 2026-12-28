@@ -84,3 +84,12 @@ def test_recent_links_dashboard_and_qr(client):
 def test_banned_alias_rejected(client):
     res = client.post("/shorten", json={"url": "https://example.com", "custom_alias": "paypal"})
     assert res.status_code == 422
+
+
+def test_rate_limit_blocks_after_limit():
+    from app.main import _hits, _rate_limited
+
+    _hits.pop("test-ip", None)
+    assert [_rate_limited("test-ip", limit=3) for _ in range(3)] == [False, False, False]
+    assert _rate_limited("test-ip", limit=3) is True
+    _hits.pop("test-ip", None)
