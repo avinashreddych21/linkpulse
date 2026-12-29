@@ -21,7 +21,7 @@ label{font-size:12px;color:var(--muted);display:block;margin:14px 0 6px}
 input,select{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:rgba(2,6,23,.6);color:#fff;font-size:15px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:560px){.row{grid-template-columns:1fr}}
 button{font-family:Sora,Inter,sans-serif;letter-spacing:.01em;width:100%;margin-top:20px;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:16px;color:#07130b;background:linear-gradient(90deg,var(--lime),var(--yellow),var(--blue));cursor:pointer}
-.result{display:none;gap:20px;align-items:center}.result img{width:132px;height:132px;background:#fff;border-radius:16px;padding:6px}
+.result{display:flex;gap:20px;align-items:center;justify-content:center;min-height:100%}.result img{width:132px;height:132px;background:#fff;border-radius:16px;padding:6px}
 .short{font-family:Sora,Inter,sans-serif;font-size:clamp(20px,3vw,30px);font-weight:700;word-break:break-all}.small{color:var(--muted);font-size:13px;margin-top:8px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}@media(max-width:700px){.stats{grid-template-columns:1fr}}
 .num{font-family:Sora,Inter,sans-serif;font-size:36px;font-weight:800;letter-spacing:-.02em}.lab{color:var(--muted);font-size:13px}
@@ -29,12 +29,17 @@ button{font-family:Sora,Inter,sans-serif;letter-spacing:.01em;width:100%;margin-
 .bar{border-radius:9px 9px 3px 3px;margin-bottom:6px;min-height:5px;background:linear-gradient(180deg,var(--blue),var(--yellow),var(--lime))}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}.chip{font-size:12px;font-weight:800;padding:8px 12px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.qrplace{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:300px;text-align:center}
+.qranim{position:relative;width:170px;height:170px;border-radius:22px;border:2px dashed rgba(163,230,53,.55);display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 50%,rgba(56,189,248,.16),transparent 70%)}
+.qranim:before{content:"";position:absolute;inset:18px;background:repeating-conic-gradient(rgba(255,255,255,.16) 0% 25%,transparent 0% 50%) 0 0/26px 26px;border-radius:12px;animation:qrpulse 2.2s ease-in-out infinite}
+.scan{position:absolute;left:10px;right:10px;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--lime),var(--yellow),var(--blue));box-shadow:0 0 18px var(--lime);animation:scan 2.2s ease-in-out infinite}
+@keyframes scan{0%,100%{top:16px}50%{top:150px}}
+@keyframes qrpulse{0%,100%{opacity:.45;transform:scale(.97)}50%{opacity:1;transform:scale(1)}}
 #error{color:#fda4af;min-height:20px;margin-top:12px;font-size:14px}a{color:var(--blue)}
 </style></head><body><div class="wrap">
 <nav><div class="logo">Link<span class="grad">Pulse</span></div><div class="live"><span class="dot"></span>LIVE ANALYTICS</div></nav>
-<div class="hero"><div><h1>Short links.<br><em class="grad">Powerful insights.</em></h1>
-<p class="sub">Create, share and track every click in real time — QR codes, smart routing, A/B links and live analytics in one beautiful product.</p></div>
-<img class="heroimg" src="/static/hero.webp" alt="Metallic LinkPulse chain-link artwork with analytics"></div>
+<div><h1>Short links.<br><em class="grad">Powerful insights.</em></h1>
+<p class="sub">Create, share and track every click in real time — QR codes, smart routing, A/B links and live analytics in one beautiful product.</p></div></div>
 <div class="grid">
 <section class="card"><h2>Create your link</h2>
 <label for="url">Long URL</label><input id="url" type="url" placeholder="https://youtube.com/watch?v=very-long-video-link">
@@ -43,9 +48,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 6px;
 <div class="row"><div><label for="linkpw">Link password (optional)</label><input id="linkpw" type="password" placeholder="Protect this link"></div>
 <div><label for="maxclicks">Max clicks (optional)</label><input id="maxclicks" type="number" min="1" placeholder="e.g. 100"></div></div>
 <button id="go">Create powerful link</button><div id="error"></div></section>
-<section class="card result" id="result"><img id="qr" alt="QR code for your short link">
+<section class="card result" id="result">
+<div class="qrplace" id="qrplace"><div class="qranim"><div class="scan"></div></div>
+<div><div class="short grad">Your QR appears here</div><div class="small">Create a link and this animation becomes your real QR code.</div></div></div>
+<div id="qrreal" style="display:none;gap:20px;align-items:center"><img id="qr" alt="QR code for your short link">
 <div><div class="small">YOUR SHORT LINK + QR</div><div class="short grad" id="short"></div>
-<div class="small"><a href="#" id="copy">Copy link</a> · <a id="qrdown" download>Download QR</a> · <span id="copied"></span></div></div></section>
+<div class="small"><a href="#" id="copy">Copy link</a> · <a id="qrdown" download>Download QR</a> · <span id="copied"></span></div></div></div></section>
 </div>
 <div class="stats">
 <div class="card"><div class="num grad" id="tclicks">0</div><div class="lab">Total clicks</div></div>
@@ -93,7 +101,7 @@ $('go').addEventListener('click',async()=>{
  if(!res.ok){$('error').textContent=(typeof data.detail==='string'?data.detail:'Check the URL and try again.');return;}
  $('short').textContent=data.short_url.replace(/^https?:\/\//,'');
  $('qr').src='/api/links/'+data.code+'/qr';$('qrdown').href='/api/links/'+data.code+'/qr';
- $('result').style.display='flex';
+ $('qrplace').style.display='none';$('qrreal').style.display='flex';
  $('copy').onclick=e=>{e.preventDefault();navigator.clipboard.writeText(data.short_url);$('copied').textContent='Copied!';};
  refresh();
 });
