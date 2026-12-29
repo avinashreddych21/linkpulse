@@ -11,6 +11,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Form, Header, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 import segno
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -27,6 +28,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="LinkPulse", version="3.0.0", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # Simple per-IP rate limit for link creation (30/minute).
 _hits: dict[str, deque] = defaultdict(deque)
