@@ -1,1 +1,1 @@
-"""LinkPulse application package."""
+"""ZynloLink application package."""
