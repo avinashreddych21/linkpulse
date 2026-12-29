@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LinkPulse — Short links. Powerful insights.</title>
+<meta property="og:title" content="LinkPulse — Short links. Powerful insights.">
+<meta property="og:description" content="Free link shortener with QR codes and click analytics.">
+<meta name="twitter:card" content="summary"><title>LinkPulse — Short links. Powerful insights.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="description" content="Create, share and track every click in real time. QR codes, smart routing and live analytics.">
@@ -53,6 +55,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 6px;
 <div class="row"><button id="login">Login</button><button id="register">Create account</button></div><div id="authmsg" class="small"></div></div>
 <div id="mylinks" class="small" style="margin-top:14px">Login to see only your links here.</div></section>
 <section class="card" style="margin-top:20px"><h2>Recent links</h2><div id="recent" class="small">No links yet. Create your first one above.</div></section>
+<section class="card" style="margin-top:20px"><h2>Live click feed</h2><div id="live" class="small">Waiting for clicks...</div></section>
 <section class="card" style="margin-top:20px"><h2>Power features</h2>
 <div class="chips"><span class="chip">QR Studio</span><span class="chip">Smart Routing</span><span class="chip">A/B Links</span><span class="chip">Link-in-Bio</span><span class="chip">Developer API</span><span class="chip">Live Clicks</span><span class="chip">UTM Builder</span><span class="chip">CSV Export</span><span class="chip">Password Links</span><span class="chip">Bulk Shorten</span></div>
 <p class="small">Built by Avinash Reddy · FastAPI · Docker · GitHub Actions CI</p></section>
@@ -92,5 +95,7 @@ r.links.map(l=>`<tr><td><a href="/${l.code}">/${l.code}</a></td><td>${l.total_cl
 else $('mylinks').textContent='No links yet in your account. Create one above while logged in.';}
 $('login').addEventListener('click',()=>auth('/api/auth/login'));
 $('register').addEventListener('click',()=>auth('/api/auth/register'));
-refresh();loadMine();
+async function live(){const d=await(await fetch('/api/live')).json();
+if(d.clicks.length)$('live').innerHTML=d.clicks.map(c=>`/${c.code} · ${c.device||''} · ${c.browser||''} · ${c.referrer_domain||'direct'}`).join('<br>');}
+refresh();loadMine();live();setInterval(live,10000);
 </script></body></html>
