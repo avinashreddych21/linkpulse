@@ -9,7 +9,7 @@ from app.main import app
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("LINKPULSE_DB", str(tmp_path / "test.db"))
+    monkeypatch.setenv("ZYNLOLINK_DB", str(tmp_path / "test.db"))
     db.init_db()
     with TestClient(app) as test_client:
         yield test_client
