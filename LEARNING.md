@@ -29,3 +29,9 @@ line can be explained in an interview.
 3. Add `GET /api/links` listing the 20 most recent links.
 4. Add a QR-code endpoint for a short link.
 5. Add simple rate limiting: max 20 links per hour per client.
+
+## Day 2 (29 Dec): accounts, My Links, password links, max clicks
+- `users` + `sessions` tables; passwords PBKDF2-hashed, session tokens stored only as SHA-256 hashes.
+- Bearer token in `Authorization` header; `/api/my-links` returns only the owner's links.
+- Password links show an unlock page; wrong password = 401, click limit reached = 410.
+- Exercise: explain why raw passwords/tokens are never stored, and trace one unlock request.
