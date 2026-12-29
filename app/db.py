@@ -1,14 +1,20 @@
-"""SQLite storage for ZynloLink links and clicks.
+"""Storage for ZynloLink links and clicks.
 
-SQLite keeps the MVP zero-setup. The schema is deliberately small so it can
-move to PostgreSQL later without changing the API.
+Local/dev/tests: SQLite file (zero setup).
+Production: set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN and every operation
+goes to Turso (libSQL, SQLite-compatible) over its HTTP pipeline API using
+only the standard library, so links/accounts survive serverless restarts.
 """
 
+import base64
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import sqlite3
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -17,7 +23,124 @@ def db_path() -> str:
     return os.environ.get("ZYNLOLINK_DB", "zynlolink.db")
 
 
-def connect() -> sqlite3.Connection:
+def _turso_config() -> tuple[str, str] | None:
+    url = os.environ.get("TURSO_DATABASE_URL", "").strip()
+    token = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+    if not url or not token:
+        return None
+    if url.startswith("libsql://"):
+        url = "https://" + url[len("libsql://"):]
+    return url.rstrip("/"), token
+
+
+def _encode_value(v):
+    if v is None:
+        return {"type": "null"}
+    if isinstance(v, bool):
+        return {"type": "integer", "value": str(int(v))}
+    if isinstance(v, int):
+        return {"type": "integer", "value": str(v)}
+    if isinstance(v, float):
+        return {"type": "float", "value": v}
+    if isinstance(v, (bytes, bytearray)):
+        return {"type": "blob", "base64": base64.b64encode(bytes(v)).decode()}
+    return {"type": "text", "value": str(v)}
+
+
+def _decode_value(v):
+    t = v.get("type")
+    if t == "null":
+        return None
+    if t == "integer":
+        return int(v["value"])
+    if t == "float":
+        return float(v["value"])
+    if t == "blob":
+        return base64.b64decode(v["base64"])
+    return v.get("value")
+
+
+class _Row(dict):
+    """Dict row that also supports index access, like sqlite3.Row."""
+    def __init__(self, cols, values):
+        super().__init__(zip(cols, values))
+        self._values = list(values)
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+class _Cursor:
+    def __init__(self, rows, lastrowid=None):
+        self._rows = rows
+        self.lastrowid = lastrowid
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+    def fetchall(self):
+        return list(self._rows)
+    def __iter__(self):
+        return iter(self._rows)
+
+
+class TursoConnection:
+    """Minimal sqlite3.Connection-shaped client for Turso's HTTP API."""
+    def __init__(self, url, token):
+        self._url, self._token = url, token
+
+    def _pipeline(self, statements):
+        reqs = [{"type": "execute",
+                 "stmt": {"sql": sql, "args": [_encode_value(a) for a in args]}}
+                for sql, args in statements]
+        reqs.append({"type": "close"})
+        req = urllib.request.Request(
+            self._url + "/v2/pipeline",
+            data=json.dumps({"requests": reqs}).encode(),
+            headers={"Authorization": f"Bearer {self._token}",
+                     "Content-Type": "application/json"},
+            method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            raise sqlite3.OperationalError(f"Turso HTTP {e.code}") from e
+        results = []
+        for item in data.get("results", []):
+            if item.get("type") == "error":
+                msg = (item.get("error") or {}).get("message", "Turso error")
+                if "UNIQUE constraint" in msg or "constraint failed" in msg.lower():
+                    raise sqlite3.IntegrityError(msg)
+                raise sqlite3.OperationalError(msg)
+            if item.get("type") == "ok" and item.get("response", {}).get("type") == "execute":
+                results.append(item["response"]["result"])
+        return results
+
+    def execute(self, sql, params=()):
+        result = self._pipeline([(sql, tuple(params))])[0]
+        cols = [c["name"] for c in result.get("cols", [])]
+        rows = [_Row(cols, [_decode_value(v) for v in row])
+                for row in result.get("rows", [])]
+        last = result.get("last_insert_rowid")
+        return _Cursor(rows, int(last) if last is not None else None)
+
+    def executescript(self, script):
+        statements = [(s.strip(), ()) for s in script.split(";") if s.strip()]
+        if statements:
+            self._pipeline(statements)
+        return _Cursor([])
+
+    def __enter__(self):
+        return self
+    def __exit__(self, *exc):
+        return False
+    def close(self):
+        pass
+
+
+def connect():
+    cfg = _turso_config()
+    if cfg:
+        return TursoConnection(*cfg)
     conn = sqlite3.connect(db_path())
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -25,9 +148,10 @@ def connect() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    path = db_path()
-    if path != ":memory:":
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    if not _turso_config():
+        path = db_path()
+        if path != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
         conn.executescript(
             """
