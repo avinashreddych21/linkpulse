@@ -47,3 +47,10 @@ and returns a `302` redirect. Stats are a `COUNT` over the clicks table.
 - [ ] Click analytics chart in the UI
 - [ ] PostgreSQL + Redis cache for hot links
 - [ ] User accounts so people can manage their links
+
+
+## Shipped
+- Accounts (register/login), My Links dashboard
+- Password-protected links with unlock page
+- Max-clicks limit per link
+- QR codes, click analytics dashboard, rate limiting, banned-alias protection
