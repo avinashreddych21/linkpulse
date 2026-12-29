@@ -41,3 +41,16 @@ line can be explained in an interview.
 - Smart routing picks Android/iOS URL by user-agent; A/B uses a stable hash bucket.
 - API keys shown once, stored hashed; bio page lists only in_bio links; 60s redirect cache.
 - Exercise: trace one Android click end to end and explain the A/B bucket.
+
+## Persistent database (29 Dec): why links disappeared, and the fix
+- Vercel serverless storage is temporary: a local SQLite file there is wiped
+  between instances/restarts, so created links and accounts vanished.
+- Fix: `app/db.py` now speaks to Turso (libSQL = hosted SQLite) over its
+  HTTP pipeline API with only `urllib` when `TURSO_DATABASE_URL` and
+  `TURSO_AUTH_TOKEN` are set; otherwise the local SQLite file is used, so
+  tests and local runs are unchanged. Same SQL, same function signatures.
+- Turso values are typed JSON (`integer` values travel as strings);
+  `UNIQUE constraint` errors are re-raised as `sqlite3.IntegrityError` so
+  the API still returns 409 for a duplicate alias.
+- Exercise: explain why a file database fails on serverless, and what
+  breaks if the auth token is committed to GitHub instead of an env var.
