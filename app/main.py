@@ -1,4 +1,4 @@
-"""LinkPulse API: shorten URLs, redirect, and track clicks."""
+"""ZynloLink API: shorten URLs, redirect, and track clicks."""
 
 import csv
 import hashlib
@@ -27,7 +27,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="LinkPulse", version="3.0.0", lifespan=lifespan)
+app = FastAPI(title="ZynloLink", version="3.0.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # Simple per-IP rate limit for link creation (30/minute).
@@ -208,7 +208,7 @@ def link_qr(code: str, request: Request) -> Response:
     buf = io.BytesIO()
     segno.make(short_url, error="m").save(buf, kind="svg", scale=8, border=2, dark="#050505", light="#ffffff")
     return Response(buf.getvalue(), media_type="image/svg+xml",
-                    headers={"Content-Disposition": f'inline; filename="linkpulse-{code}.svg"'})
+                    headers={"Content-Disposition": f'inline; filename="zynlolink-{code}.svg"'})
 
 
 
@@ -247,7 +247,7 @@ def my_links_csv(authorization: str | None = Header(default=None), x_api_key: st
     for l in db.list_user_links(user["id"]):
         w.writerow([l["code"], l["long_url"], l["total_clicks"], l["created_at"], l["expires_at"], l["max_clicks"], bool(l["has_password"])])
     return Response(buf.getvalue(), media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="linkpulse-my-links.csv"'})
+                    headers={"Content-Disposition": 'attachment; filename="zynlolink-my-links.csv"'})
 
 @app.post("/api/bulk", status_code=201)
 def bulk_shorten(payload: BulkRequest, request: Request, authorization: str | None = Header(default=None), x_api_key: str | None = Header(default=None)) -> dict:
@@ -285,11 +285,11 @@ def bio_page(user_id: int) -> Response:
         f'<a href="/{l["code"]}" style="display:block;margin:12px 0;padding:16px;border-radius:14px;background:rgba(255,255,255,.07);color:#fff;text-decoration:none;font-weight:600">{l["title"] or l["code"]}</a>'
         for l in links) or "<p>No links yet.</p>"
     html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LinkPulse Bio</title><meta property="og:title" content="LinkPulse Bio">
+<title>ZynloLink Bio</title><meta property="og:title" content="ZynloLink Bio">
 <meta property="og:description" content="All my links in one place."></head>
 <body style="margin:0;min-height:100vh;background:#050505;color:#f8fafc;font-family:Inter,sans-serif">
 <div style="max-width:480px;margin:0 auto;padding:48px 20px"><h1 style="text-align:center">My Links</h1>{items}
-<p style="text-align:center;color:#94a3b8">Powered by LinkPulse</p></div></body></html>"""
+<p style="text-align:center;color:#94a3b8">Powered by ZynloLink</p></div></body></html>"""
     return Response(html, media_type="text/html")
 
 @app.get("/preview/{code}", include_in_schema=False)
@@ -298,7 +298,7 @@ def social_preview(code: str, request: Request) -> Response:
     link = db.get_link(code)
     if link is None:
         raise HTTPException(404, "Short link not found.")
-    title = link.get("title") or "LinkPulse short link"
+    title = link.get("title") or "ZynloLink short link"
     html = f"""<!doctype html><html><head><meta charset="utf-8"><title>{title}</title>
 <meta property="og:title" content="{title}"><meta property="og:description" content="Short links. Powerful insights.">
 <meta property="og:url" content="{request.base_url}{code}"><meta name="twitter:card" content="summary"></head>
@@ -330,12 +330,12 @@ def redirect(code: str, request: Request):
         raise HTTPException(410, "This short link has reached its click limit.")
     if link.get("password_hash"):
         html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LinkPulse — Password required</title>
+<title>ZynloLink — Password required</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet"></head>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#050505;color:#f8fafc;font-family:Inter,sans-serif">
 <form method="post" action="/{code}/unlock" style="width:min(92vw,380px);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:28px">
 <h1 style="font-family:Sora,sans-serif;margin:0 0 8px">Password required</h1>
-<p style="color:#94a3b8">This LinkPulse link is protected.</p>
+<p style="color:#94a3b8">This ZynloLink link is protected.</p>
 <input type="password" name="password" required autofocus placeholder="Enter password"
  style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#020617;color:#fff">
 <button style="width:100%;margin-top:14px;padding:15px;border:0;border-radius:12px;font-family:Sora,sans-serif;font-weight:700;background:linear-gradient(90deg,#a3e635,#facc15,#38bdf8);cursor:pointer">Unlock link</button>
