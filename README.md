@@ -54,3 +54,8 @@ and returns a `302` redirect. Stats are a `COUNT` over the clicks table.
 - Password-protected links with unlock page
 - Max-clicks limit per link
 - QR codes, click analytics dashboard, rate limiting, banned-alias protection
+
+- Analytics by device/browser/referrer with bot filtering, UTM builder, CSV export
+- Smart routing (Android/iOS/desktop), A/B split links, bulk shorten
+- Developer API keys, live click feed, link-in-bio page, social preview pages
+- In-memory redirect cache (60s TTL); PostgreSQL/Redis-ready data layer
