@@ -118,3 +118,26 @@ def test_password_link_and_max_clicks(client):
     assert client.get("/secret1").status_code == 410  # click limit reached
     info = client.get("/api/links/secret1").json()
     assert info["has_password"] is True and "password_hash" not in info
+
+def test_full_product_features(client):
+    r = client.post("/api/auth/register", json={"email": "b@example.com", "password": "password123"})
+    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    uid = r.json()["user"]["id"]
+    client.post("/shorten", json={"url": "https://example.com/desktop", "custom_alias": "smart1",
+        "android_url": "https://example.com/android", "ios_url": "https://example.com/ios",
+        "in_bio": True, "title": "My Video"}, headers=h)
+    ua_a = {"user-agent": "Mozilla/5.0 (Linux; Android 14) Chrome/120 Safari/537"}
+    assert client.get("/smart1", headers=ua_a, follow_redirects=False).headers["location"] == "https://example.com/android"
+    an = client.get("/api/links/smart1/analytics").json()
+    assert an["by_device"]["Android"] == 1 and an["human_clicks"] == 1
+    assert "My Video" in client.get(f"/bio/{uid}").text
+    assert "og:title" in client.get("/preview/smart1").text
+    utm = client.post("/api/utm", json={"url": "https://example.com/x", "source": "telegram",
+                                        "medium": "social", "campaign": "launch"}).json()["url"]
+    assert "utm_source=telegram" in utm
+    assert "smart1" in client.get("/api/my-links.csv", headers=h).text
+    key = client.post("/api/api-keys", headers=h).json()["api_key"]
+    bulk = client.post("/api/bulk", json={"urls": ["https://example.com/1", "https://example.com/2"]},
+                       headers={"X-API-Key": key}).json()["links"]
+    assert len(bulk) == 2
+    assert client.get("/api/live").json()["clicks"][0]["code"] == "smart1"
