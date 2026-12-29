@@ -4,7 +4,7 @@
 
 **Live demo:** https://zynlo-link.vercel.app/
 
-A real-world URL shortener with click analytics, built with **Python + FastAPI + SQLite**.
+A real-world URL shortener with click analytics, built with **Python + FastAPI + SQLite/Turso**.
 Create short links with custom aliases, QR codes, password protection, smart device
 routing and live click tracking — in one neat product.
 
@@ -27,9 +27,9 @@ routing and live click tracking — in one neat product.
 | Layer | Choice |
 |---|---|
 | Backend | Python, FastAPI, Pydantic |
-| Database | SQLite (PostgreSQL-ready schema) |
+| Database | SQLite locally; Turso (libSQL) in production via env vars |
 | Frontend | HTML/CSS/JS, Sora + Instrument Serif + Inter |
-| Tests | pytest (14 tests) |
+| Tests | pytest (18 tests) |
 | CI/CD | GitHub Actions, Vercel |
 | Container | Docker |
 
@@ -51,10 +51,23 @@ uvicorn app.main:app --reload
 # open http://127.0.0.1:8000  (API docs at /docs)
 ```
 
+## Production database (permanent storage)
+
+Serverless filesystems are temporary, so production uses free Turso
+(libSQL, SQLite-compatible). Set these environment variables on the host
+(never commit them):
+
+```bash
+TURSO_DATABASE_URL=libsql://<your-db>.turso.io
+TURSO_AUTH_TOKEN=<token>
+```
+
+Without them the app falls back to a local SQLite file (dev/tests).
+
 ## Tests
 
 ```bash
-python -m pytest -q   # 14 passed
+python -m pytest -q   # 18 passed
 ```
 
 ## Key API endpoints
