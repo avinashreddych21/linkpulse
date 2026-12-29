@@ -1,4 +1,4 @@
-"""SQLite storage for LinkPulse links and clicks.
+"""SQLite storage for ZynloLink links and clicks.
 
 SQLite keeps the MVP zero-setup. The schema is deliberately small so it can
 move to PostgreSQL later without changing the API.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 def db_path() -> str:
-    return os.environ.get("LINKPULSE_DB", "linkpulse.db")
+    return os.environ.get("ZYNLOLINK_DB", "zynlolink.db")
 
 
 def connect() -> sqlite3.Connection:
