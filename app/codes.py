@@ -1,4 +1,4 @@
-"""Short-code generation and validation for LinkPulse."""
+"""Short-code generation and validation for ZynloLink."""
 
 import re
 import secrets
