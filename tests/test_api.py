@@ -93,3 +93,28 @@ def test_rate_limit_blocks_after_limit():
     assert [_rate_limited("test-ip", limit=3) for _ in range(3)] == [False, False, False]
     assert _rate_limited("test-ip", limit=3) is True
     _hits.pop("test-ip", None)
+
+def test_register_login_and_my_links(client):
+    r = client.post("/api/auth/register", json={"email": "a@example.com", "password": "password123"})
+    assert r.status_code == 201
+    token = r.json()["token"]
+    assert client.post("/api/auth/register", json={"email": "a@example.com", "password": "password123"}).status_code == 409
+    assert client.post("/api/auth/login", json={"email": "a@example.com", "password": "wrongpass"}).status_code == 401
+    h = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/me", headers=h).json()["user"]["email"] == "a@example.com"
+    client.post("/shorten", json={"url": "https://example.com/mine", "custom_alias": "my-link"}, headers=h)
+    mine = client.get("/api/my-links", headers=h).json()["links"]
+    assert [l["code"] for l in mine] == ["my-link"]
+    assert client.get("/api/my-links").status_code == 401
+
+def test_password_link_and_max_clicks(client):
+    client.post("/shorten", json={"url": "https://example.com/secret", "custom_alias": "secret1",
+                                  "password": "open123", "max_clicks": 1})
+    page = client.get("/secret1")
+    assert page.status_code == 200 and "Password required" in page.text
+    assert client.post("/secret1/unlock", data={"password": "bad"}, follow_redirects=False).status_code == 401
+    ok = client.post("/secret1/unlock", data={"password": "open123"}, follow_redirects=False)
+    assert ok.status_code == 302
+    assert client.get("/secret1").status_code == 410  # click limit reached
+    info = client.get("/api/links/secret1").json()
+    assert info["has_password"] is True and "password_hash" not in info
