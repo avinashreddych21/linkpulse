@@ -1,4 +1,4 @@
-# LinkPulse — learn it before you claim it
+# ZynloLink — learn it before you claim it
 
 Built with Muse on 27 Dec 2026. Read this and run the exercises so every
 line can be explained in an interview.
