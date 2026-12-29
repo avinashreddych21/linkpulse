@@ -1,61 +1,80 @@
-# LinkPulse — URL Shortener with Click Analytics
+# LinkPulse — Short links. Powerful insights.
 
-Turn a long URL into a short link, redirect visitors, and see how many clicks it got.
+![CI](https://github.com/avinashreddych21/linkpulse/actions/workflows/ci.yml/badge.svg)
+
+**Live demo:** https://linkpulse-eight-psi.vercel.app/
+
+A real-world URL shortener with click analytics, built with **Python + FastAPI + SQLite**.
+Create short links with custom aliases, QR codes, password protection, smart device
+routing and live click tracking — in one neat product.
 
 ## Features
-- Shorten any URL, with an optional custom alias and expiry (1–3650 days)
-- Random 6-character Base62 codes (~56 billion combinations) with collision retry
-- Redirect with click tracking: time, referrer, user-agent (no raw IP stored)
-- Stats API: total clicks and recent clicks per link
-- Correct error handling: invalid URL `422`, duplicate alias `409`, unknown code `404`, expired link `410`
-- Simple web UI, Docker support, GitHub Actions CI, pytest test suite
+
+- **Short links** — custom alias, expiry, banned-alias protection, rate limiting
+- **QR codes** — instant SVG QR for every link, downloadable
+- **Accounts** — register/login (PBKDF2-hashed passwords), My Links dashboard
+- **Password links** — unlock page per link, plus a max-clicks limit
+- **Analytics** — clicks by device, browser and referrer, with bot filtering
+- **Smart routing** — different destinations for Android, iOS and desktop
+- **A/B links** — split traffic between two destinations by weight
+- **Bulk shorten** — up to 50 URLs in one request
+- **Developer API** — API keys (shown once, stored hashed) for programmatic use
+- **Live click feed**, **link-in-bio page**, **social preview pages**, UTM builder, CSV export
+- **Redirect cache** — 60-second in-memory cache for fast redirects
 
 ## Tech stack
-Python · FastAPI · Pydantic · SQLite · pytest · Docker
+
+| Layer | Choice |
+|---|---|
+| Backend | Python, FastAPI, Pydantic |
+| Database | SQLite (PostgreSQL-ready schema) |
+| Frontend | HTML/CSS/JS, Sora + Instrument Serif + Inter |
+| Tests | pytest (14 tests) |
+| CI/CD | GitHub Actions, Vercel |
+| Container | Docker |
+
+## Architecture
+
+```
+User -> FastAPI app -> SQLite (links, clicks, users, sessions, api_keys)
+             |
+             +-> QR generation (segno)
+             +-> Analytics (device / browser / referrer parsing)
+             +-> Smart routing + A/B bucketing
+```
 
 ## Run locally
+
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate   |   macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
+# open http://127.0.0.1:8000  (API docs at /docs)
 ```
-Open http://127.0.0.1:8000 for the UI, or http://127.0.0.1:8000/docs for the API docs.
-
-## API
-| Method | Route | What it does |
-|---|---|---|
-| POST | `/shorten` | Create a short link. Body: `{"url": "...", "custom_alias": "optional", "expires_in_days": 30}` |
-| GET | `/{code}` | Redirect to the long URL and record a click |
-| GET | `/api/links/{code}` | Link details and expiry status |
-| GET | `/api/links/{code}/stats` | Total and recent clicks |
-| GET | `/health` | Health check |
 
 ## Tests
+
 ```bash
-python -m pytest -q
+python -m pytest -q   # 14 passed
 ```
 
-## How it works
-`POST /shorten` validates the URL, generates (or checks) a short code, and stores
-`code -> long_url` in SQLite. `GET /{code}` looks the code up, records a click row,
-and returns a `302` redirect. Stats are a `COUNT` over the clicks table.
+## Key API endpoints
 
-## Roadmap
-- [ ] Rate limiting on link creation
-- [ ] QR code for each short link
-- [ ] Click analytics chart in the UI
-- [ ] PostgreSQL + Redis cache for hot links
-- [ ] User accounts so people can manage their links
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/shorten` | Create a short link |
+| GET | `/{code}` | Redirect + record click |
+| POST | `/api/auth/register` · `/api/auth/login` | Accounts |
+| GET | `/api/my-links` | Your links (login or API key) |
+| GET | `/api/links/{code}/analytics` | Device/browser/referrer stats |
+| GET | `/api/links/{code}/qr` | QR code SVG |
+| POST | `/api/bulk` | Bulk shorten |
+| POST | `/api/api-keys` | Create a developer API key |
+| GET | `/api/live` | Live click feed |
+| GET | `/bio/{user_id}` | Link-in-bio page |
 
+## Privacy
 
-## Shipped
-- Accounts (register/login), My Links dashboard
-- Password-protected links with unlock page
-- Max-clicks limit per link
-- QR codes, click analytics dashboard, rate limiting, banned-alias protection
+No raw IP addresses are stored. Referrer and user-agent headers are truncated,
+passwords and API keys are stored only as hashes.
 
-- Analytics by device/browser/referrer with bot filtering, UTM builder, CSV export
-- Smart routing (Android/iOS/desktop), A/B split links, bulk shorten
-- Developer API keys, live click feed, link-in-bio page, social preview pages
-- In-memory redirect cache (60s TTL); PostgreSQL/Redis-ready data layer
+Built by **Avinash Reddy** · [GitHub](https://github.com/avinashreddych21)
