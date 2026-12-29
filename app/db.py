@@ -4,7 +4,10 @@ SQLite keeps the MVP zero-setup. The schema is deliberately small so it can
 move to PostgreSQL later without changing the API.
 """
 
+import hashlib
+import hmac
 import os
+import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -42,21 +45,37 @@ def init_db() -> None:
                 user_agent TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_clicks_code ON clicks(code);
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                created_at TEXT NOT NULL
+            );
             """
         )
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(links)")}
+        for col, ddl in [("owner_id", "INTEGER"), ("password_hash", "TEXT"), ("max_clicks", "INTEGER")]:
+            if col not in cols:
+                conn.execute(f"ALTER TABLE links ADD COLUMN {col} {ddl}")
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def create_link(code: str, long_url: str, expires_in_days: int | None) -> dict:
+def create_link(code: str, long_url: str, expires_in_days: int | None, owner_id: int | None = None, password: str | None = None, max_clicks: int | None = None) -> dict:
     created = _now()
     expires = created + timedelta(days=expires_in_days) if expires_in_days else None
     with connect() as conn:
         conn.execute(
-            "INSERT INTO links (code, long_url, created_at, expires_at) VALUES (?, ?, ?, ?)",
-            (code, long_url, created.isoformat(), expires.isoformat() if expires else None),
+            "INSERT INTO links (code, long_url, created_at, expires_at, owner_id, password_hash, max_clicks) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (code, long_url, created.isoformat(), expires.isoformat() if expires else None,
+             owner_id, hash_password(password) if password else None, max_clicks),
         )
     return get_link(code)
 
@@ -100,7 +119,7 @@ def list_links(limit: int = 20) -> list[dict]:
     with connect() as conn:
         rows = conn.execute(
             """
-            SELECT l.code, l.long_url, l.created_at, l.expires_at,
+            SELECT l.code, l.long_url, l.created_at, l.expires_at, l.max_clicks, (l.password_hash IS NOT NULL) AS has_password,
                    COUNT(c.id) AS total_clicks
             FROM links l LEFT JOIN clicks c ON c.code = l.code
             GROUP BY l.code ORDER BY l.created_at DESC LIMIT ?
@@ -130,3 +149,63 @@ def dashboard_stats() -> dict:
         for i in range(6, -1, -1)
     ]
     return {"total_links": total_links, "total_clicks": total_clicks, "last_7_days": last_7}
+
+
+# --- Auth: PBKDF2 password hashing + hashed session tokens (never store raw) ---
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 200_000)
+    return f"pbkdf2${salt.hex()}${dk.hex()}"
+
+def verify_password(password: str, stored: str | None) -> bool:
+    if not stored:
+        return False
+    try:
+        _, salt_hex, dk_hex = stored.split("$")
+    except ValueError:
+        return False
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), 200_000)
+    return hmac.compare_digest(dk.hex(), dk_hex)
+
+def create_user(email: str, password: str) -> dict:
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO users (email, password_hash, created_at) VALUES (?, ?, ?)",
+            (email.lower(), hash_password(password), _now().isoformat()))
+        uid = cur.lastrowid
+    return {"id": uid, "email": email.lower()}
+
+def get_user_by_email(email: str) -> dict | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (email.lower(),)).fetchone()
+    return dict(row) if row else None
+
+def create_session(user_id: int) -> str:
+    token = secrets.token_urlsafe(32)
+    with connect() as conn:
+        conn.execute("INSERT INTO sessions (token_hash, user_id, created_at) VALUES (?, ?, ?)",
+                     (hashlib.sha256(token.encode()).hexdigest(), user_id, _now().isoformat()))
+    return token
+
+def user_for_token(token: str | None) -> dict | None:
+    if not token:
+        return None
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+            (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
+    return dict(row) if row else None
+
+def list_user_links(user_id: int, limit: int = 100) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            """SELECT l.code, l.long_url, l.created_at, l.expires_at, l.max_clicks, (l.password_hash IS NOT NULL) AS has_password, l.max_clicks,
+                      (l.password_hash IS NOT NULL) AS has_password, COUNT(c.id) AS total_clicks
+               FROM links l LEFT JOIN clicks c ON c.code = l.code
+               WHERE l.owner_id = ? GROUP BY l.code ORDER BY l.created_at DESC LIMIT ?""",
+            (user_id, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+def click_count(code: str) -> int:
+    with connect() as conn:
+        return conn.execute("SELECT COUNT(*) AS n FROM clicks WHERE code = ?", (code,)).fetchone()["n"]
