@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/avinashreddych21/zynlolink/actions/workflows/ci.yml/badge.svg)
 
-**Live demo:** https://zynlolink-eight-psi.vercel.app/
+**Live demo:** https://zynlo-link.vercel.app/
 
 A real-world URL shortener with click analytics, built with **Python + FastAPI + SQLite**.
 Create short links with custom aliases, QR codes, password protection, smart device
