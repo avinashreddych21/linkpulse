@@ -35,6 +35,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 6px;
 <label for="url">Long URL</label><input id="url" type="url" placeholder="https://youtube.com/watch?v=very-long-video-link">
 <div class="row"><div><label for="alias">Custom alias (optional)</label><input id="alias" placeholder="my-video"></div>
 <div><label for="expiry">Expires</label><select id="expiry"><option value="">Never</option><option value="7">7 days</option><option value="30" selected>30 days</option><option value="365">1 year</option></select></div></div>
+<div class="row"><div><label for="linkpw">Link password (optional)</label><input id="linkpw" type="password" placeholder="Protect this link"></div>
+<div><label for="maxclicks">Max clicks (optional)</label><input id="maxclicks" type="number" min="1" placeholder="e.g. 100"></div></div>
 <button id="go">Create powerful link</button><div id="error"></div></section>
 <section class="card result" id="result"><img id="qr" alt="QR code for your short link">
 <div><div class="small">YOUR SHORT LINK + QR</div><div class="short grad" id="short"></div>
@@ -45,6 +47,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:11px 6px;
 <div class="card"><div class="num grad" id="tlinks">0</div><div class="lab">Links created</div></div>
 <div class="card"><div class="num grad">302</div><div class="lab">Instant redirect</div></div></div>
 <section class="card" style="margin-top:20px"><h2>Click pulse — last 7 days</h2><div class="chart" id="chart"></div></section>
+<section class="card" style="margin-top:20px"><h2>Account &amp; My Links</h2>
+<div id="authbox"><div class="row"><div><label for="email">Email</label><input id="email" type="email" placeholder="you@example.com"></div>
+<div><label for="pw">Password (8+ chars)</label><input id="pw" type="password" placeholder="Your password"></div></div>
+<div class="row"><button id="login">Login</button><button id="register">Create account</button></div><div id="authmsg" class="small"></div></div>
+<div id="mylinks" class="small" style="margin-top:14px">Login to see only your links here.</div></section>
 <section class="card" style="margin-top:20px"><h2>Recent links</h2><div id="recent" class="small">No links yet. Create your first one above.</div></section>
 <section class="card" style="margin-top:20px"><h2>Power features</h2>
 <div class="chips"><span class="chip">QR Studio</span><span class="chip">Smart Routing</span><span class="chip">A/B Links</span><span class="chip">Link-in-Bio</span><span class="chip">Developer API</span><span class="chip">Live Clicks</span><span class="chip">UTM Builder</span><span class="chip">CSV Export</span><span class="chip">Password Links</span><span class="chip">Bulk Shorten</span></div>
@@ -63,10 +70,10 @@ async function refresh(){
  r.links.map(l=>`<tr><td><a href="/${l.code}">/${l.code}</a></td><td>${l.long_url.slice(0,52)}</td><td>${l.total_clicks}</td></tr>`).join('')+'</table>';}
 }
 $('go').addEventListener('click',async()=>{
- $('error').textContent='';const body={url:$('url').value.trim()};
+ $('error').textContent='';const body={url:$('url').value.trim()};if($('linkpw').value)body.password=$('linkpw').value;if($('maxclicks').value)body.max_clicks=Number($('maxclicks').value);
  if($('alias').value.trim())body.custom_alias=$('alias').value.trim();
  if($('expiry').value)body.expires_in_days=Number($('expiry').value);
- const res=await fetch('/shorten',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const res=await fetch('/shorten',{method:'POST',headers:{'Content-Type':'application/json',...(localStorage.getItem('lp_token')?{Authorization:'Bearer '+localStorage.getItem('lp_token')}:{})},body:JSON.stringify(body)});
  const data=await res.json();
  if(!res.ok){$('error').textContent=(typeof data.detail==='string'?data.detail:'Check the URL and try again.');return;}
  $('short').textContent=data.short_url.replace(/^https?:\/\//,'');
@@ -75,5 +82,15 @@ $('go').addEventListener('click',async()=>{
  $('copy').onclick=e=>{e.preventDefault();navigator.clipboard.writeText(data.short_url);$('copied').textContent='Copied!';};
  refresh();
 });
-refresh();
+async function auth(path){const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),password:$('pw').value})});
+const d=await res.json();if(!res.ok){$('authmsg').textContent=typeof d.detail==='string'?d.detail:'Check email/password.';return;}
+localStorage.setItem('lp_token',d.token);$('authmsg').textContent='Logged in as '+d.user.email;loadMine();}
+async function loadMine(){const t=localStorage.getItem('lp_token');if(!t)return;
+const r=await(await fetch('/api/my-links',{headers:{Authorization:'Bearer '+t}})).json();
+if(r.links&&r.links.length){$('mylinks').innerHTML='<table><tr><th>My link</th><th>Clicks</th><th>Protected</th></tr>'+
+r.links.map(l=>`<tr><td><a href="/${l.code}">/${l.code}</a></td><td>${l.total_clicks}${l.max_clicks?' / '+l.max_clicks:''}</td><td>${l.has_password?'Yes':'No'}</td></tr>`).join('')+'</table>';}
+else $('mylinks').textContent='No links yet in your account. Create one above while logged in.';}
+$('login').addEventListener('click',()=>auth('/api/auth/login'));
+$('register').addEventListener('click',()=>auth('/api/auth/register'));
+refresh();loadMine();
 </script></body></html>
