@@ -209,3 +209,80 @@ def list_user_links(user_id: int, limit: int = 100) -> list[dict]:
 def click_count(code: str) -> int:
     with connect() as conn:
         return conn.execute("SELECT COUNT(*) AS n FROM clicks WHERE code = ?", (code,)).fetchone()["n"]
+
+# --- Full-product additions: analytics, bio, API keys, routing ---
+def init_extra() -> None:
+    init_db()
+    with connect() as conn:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(links)")}
+        for col, ddl in [("android_url","TEXT"),("ios_url","TEXT"),("ab_url","TEXT"),
+                         ("ab_weight","INTEGER"),("in_bio","INTEGER DEFAULT 0"),("title","TEXT")]:
+            if col not in cols:
+                conn.execute(f"ALTER TABLE links ADD COLUMN {col} {ddl}")
+        ccols = {r[1] for r in conn.execute("PRAGMA table_info(clicks)")}
+        for col in ("device","browser","referrer_domain","is_bot"):
+            if col not in ccols:
+                conn.execute(f"ALTER TABLE clicks ADD COLUMN {col} {'INTEGER DEFAULT 0' if col=='is_bot' else 'TEXT'}")
+        conn.execute("""CREATE TABLE IF NOT EXISTS api_keys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
+            key_hash TEXT UNIQUE NOT NULL, label TEXT, created_at TEXT NOT NULL)""")
+
+def parse_agent(ua: str | None) -> tuple[str, str, bool]:
+    u = (ua or "").lower()
+    bot = any(x in u for x in ("bot", "crawler", "spider", "curl", "python-requests", "headless"))
+    device = "Android" if "android" in u else "iOS" if ("iphone" in u or "ipad" in u) else "Desktop"
+    browser = ("Edge" if "edg/" in u else "Chrome" if "chrome" in u else
+               "Safari" if "safari" in u else "Firefox" if "firefox" in u else "Other")
+    return device, browser, bot
+
+def record_click2(code, referrer, user_agent):
+    from urllib.parse import urlparse
+    device, browser, bot = parse_agent(user_agent)
+    domain = urlparse(referrer).netloc if referrer else "direct"
+    with connect() as conn:
+        conn.execute("INSERT INTO clicks (code, clicked_at, referrer, user_agent, device, browser, referrer_domain, is_bot) VALUES (?,?,?,?,?,?,?,?)",
+                     (code, _now().isoformat(), (referrer or "")[:300] or None, (user_agent or "")[:300] or None,
+                      device, browser, domain or "direct", int(bot)))
+
+def analytics(code: str) -> dict:
+    with connect() as conn:
+        def agg(col):
+            rows = conn.execute(f"SELECT COALESCE({col},'unknown') k, COUNT(*) n FROM clicks WHERE code=? GROUP BY k ORDER BY n DESC", (code,)).fetchall()
+            return {r["k"]: r["n"] for r in rows}
+        total = conn.execute("SELECT COUNT(*) n FROM clicks WHERE code=?", (code,)).fetchone()["n"]
+        bots = conn.execute("SELECT COUNT(*) n FROM clicks WHERE code=? AND COALESCE(is_bot,0)=1", (code,)).fetchone()["n"]
+    return {"total_clicks": total, "human_clicks": total-bots, "bot_clicks": bots,
+            "by_device": agg("device"), "by_browser": agg("browser"), "by_referrer": agg("referrer_domain")}
+
+def set_link_extras(code, android_url=None, ios_url=None, ab_url=None, ab_weight=None, in_bio=False, title=None):
+    with connect() as conn:
+        conn.execute("UPDATE links SET android_url=?, ios_url=?, ab_url=?, ab_weight=?, in_bio=?, title=? WHERE code=?",
+                     (android_url, ios_url, ab_url, ab_weight, int(in_bio), title, code))
+
+def bio_links(user_id: int) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute("""SELECT l.code, l.long_url, l.title, COUNT(c.id) total_clicks
+            FROM links l LEFT JOIN clicks c ON c.code=l.code
+            WHERE l.owner_id=? AND COALESCE(l.in_bio,0)=1 GROUP BY l.code ORDER BY l.created_at DESC""", (user_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+def create_api_key(user_id: int, label: str = "default") -> str:
+    key = "lp_" + secrets.token_urlsafe(24)
+    with connect() as conn:
+        conn.execute("INSERT INTO api_keys (user_id, key_hash, label, created_at) VALUES (?,?,?,?)",
+                     (user_id, hashlib.sha256(key.encode()).hexdigest(), label, _now().isoformat()))
+    return key
+
+def user_for_api_key(key: str | None) -> dict | None:
+    if not key:
+        return None
+    with connect() as conn:
+        row = conn.execute("""SELECT u.id, u.email FROM api_keys k JOIN users u ON u.id=k.user_id
+                              WHERE k.key_hash=?""", (hashlib.sha256(key.encode()).hexdigest(),)).fetchone()
+    return dict(row) if row else None
+
+def live_clicks(limit: int = 20) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute("""SELECT code, clicked_at, device, browser, referrer_domain
+            FROM clicks ORDER BY id DESC LIMIT ?""", (limit,)).fetchall()
+    return [dict(r) for r in rows]
