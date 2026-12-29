@@ -35,3 +35,9 @@ line can be explained in an interview.
 - Bearer token in `Authorization` header; `/api/my-links` returns only the owner's links.
 - Password links show an unlock page; wrong password = 401, click limit reached = 410.
 - Exercise: explain why raw passwords/tokens are never stored, and trace one unlock request.
+
+## Full product (29 Dec): analytics, routing, API
+- Device/browser/referrer parsed from headers; bots flagged, human clicks reported separately.
+- Smart routing picks Android/iOS URL by user-agent; A/B uses a stable hash bucket.
+- API keys shown once, stored hashed; bio page lists only in_bio links; 60s redirect cache.
+- Exercise: trace one Android click end to end and explain the A/B bucket.
