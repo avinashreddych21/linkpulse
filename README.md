@@ -1,8 +1,8 @@
-# LinkPulse — Short links. Powerful insights.
+# ZynloLink — Short links. Powerful insights.
 
-![CI](https://github.com/avinashreddych21/linkpulse/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/avinashreddych21/zynlolink/actions/workflows/ci.yml/badge.svg)
 
-**Live demo:** https://linkpulse-eight-psi.vercel.app/
+**Live demo:** https://zynlolink-eight-psi.vercel.app/
 
 A real-world URL shortener with click analytics, built with **Python + FastAPI + SQLite**.
 Create short links with custom aliases, QR codes, password protection, smart device
