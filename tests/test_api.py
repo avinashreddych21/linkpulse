@@ -145,3 +145,13 @@ def test_full_product_features(client):
 
 def test_unknown_link_stats_returns_404(client):
     assert client.get("/api/links/no-such-code/stats").status_code == 404
+
+
+def test_homepage_escapes_user_supplied_values(client):
+    """Stored URLs/aliases/referrers must render as text, not markup (XSS)."""
+    html = client.get("/").text
+    assert "const escapeHtml=" in html
+    assert "escapeHtml(l.long_url.slice(0,52))" in html
+    assert "escapeHtml(c.referrer_domain" in html
+    # The raw, unescaped interpolations must be gone.
+    assert "${l.long_url.slice(0,52)}" not in html
