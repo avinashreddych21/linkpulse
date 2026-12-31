@@ -54,3 +54,15 @@ line can be explained in an interview.
   the API still returns 409 for a duplicate alias.
 - Exercise: explain why a file database fails on serverless, and what
   breaks if the auth token is committed to GitHub instead of an env var.
+
+## Security hardening (31 Dec): escaping user-supplied values in the homepage
+- Recent links, My Links and the live click feed build HTML with template
+  strings. A stored `long_url`, alias or referrer domain containing `<`/`>`
+  would have been inserted as markup (stored XSS).
+- Fix: one `escapeHtml` helper in `app/static/index.html` escapes
+  `& < > " '` and is applied to every user-supplied value before it reaches
+  `innerHTML`; link hrefs use `encodeURIComponent(code)`.
+- Rule to remember: `textContent` is safe by default; `innerHTML` is only
+  safe when every interpolated value is escaped or a number you computed.
+- Exercise: create a link whose URL contains `&` and quotes, open the
+  homepage, and check the Recent links table shows it as plain text.
