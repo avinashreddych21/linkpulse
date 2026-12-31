@@ -141,3 +141,7 @@ def test_full_product_features(client):
                        headers={"X-API-Key": key}).json()["links"]
     assert len(bulk) == 2
     assert client.get("/api/live").json()["clicks"][0]["code"] == "smart1"
+
+
+def test_unknown_link_stats_returns_404(client):
+    assert client.get("/api/links/no-such-code/stats").status_code == 404
