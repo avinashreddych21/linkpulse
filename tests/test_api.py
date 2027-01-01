@@ -155,3 +155,9 @@ def test_homepage_escapes_user_supplied_values(client):
     assert "escapeHtml(c.referrer_domain" in html
     # The raw, unescaped interpolations must be gone.
     assert "${l.long_url.slice(0,52)}" not in html
+
+
+def test_homepage_shows_brand(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "ZynloLink" in response.text
