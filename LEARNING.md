@@ -66,3 +66,15 @@ line can be explained in an interview.
   safe when every interpolated value is escaped or a number you computed.
 - Exercise: create a link whose URL contains `&` and quotes, open the
   homepage, and check the Recent links table shows it as plain text.
+
+## Alias protection tests (2 Jan): case must not bypass the blocklist
+- `is_valid_code` lowercases the alias before checking RESERVED_CODES and
+  BANNED_ALIASES, so `PayPal`, `ADMIN` and `FREE-MONEY` are rejected just
+  like their lowercase forms. Without that, changing letter case would
+  bypass impersonation and route protection.
+- New tests in `tests/test_codes.py` lock this in, plus the length bounds:
+  32 characters is the longest alias, 33 is rejected, and `generate_code`
+  refuses lengths below 4. Suite: 23 passed.
+- Exercise: explain why a blocklist check should normalise case before
+  comparing, and name one other place in this app where the same idea
+  matters (hint: login email lookup).
