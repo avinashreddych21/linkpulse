@@ -29,7 +29,7 @@ routing and live click tracking — in one neat product.
 | Backend | Python, FastAPI, Pydantic |
 | Database | SQLite locally; Turso (libSQL) in production via env vars |
 | Frontend | HTML/CSS/JS, Sora + Instrument Serif + Inter |
-| Tests | pytest (18 tests) |
+| Tests | pytest (23 tests) |
 | CI/CD | GitHub Actions, Vercel |
 | Container | Docker |
 
@@ -67,7 +67,7 @@ Without them the app falls back to a local SQLite file (dev/tests).
 ## Tests
 
 ```bash
-python -m pytest -q   # 18 passed
+python -m pytest -q   # 23 passed
 ```
 
 ## Key API endpoints
